@@ -1,0 +1,111 @@
+@page "/"
+@using TaigaArsenal.Domain.Entities
+@using TaigaArsenal.Services.Interfaces
+@inject IProductService ProductService
+@inject NavigationManager Nav
+
+<PageTitle>ТАЙГА — Охотничий арсенал</PageTitle>
+
+<section class="hero">
+  <canvas id="heroCanvas"></canvas>
+  <div class="hero-overlay"></div>
+  <div class="forest-silhouette"></div>
+  <div class="fog-layer"></div>
+  <div class="hero-content">
+    <div class="hero-badge"><span class="badge-pulse"></span>Официальный охотничий арсенал</div>
+    <h1 class="hero-title">Оружие для<br/>настоящего<br/><span class="gold-text">охотника</span></h1>
+    <p class="hero-desc">Гладкоствольное и нарезное оружие ведущих российских и европейских производителей. Официальная документация, помощь с лицензированием.</p>
+    <div class="hero-btns">
+      <a href="/catalog" class="btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        Смотреть каталог
+      </a>
+      <a href="/account/licenses/new" class="btn-outline">Оформить лицензию</a>
+    </div>
+    <div class="hero-stats">
+      <div class="hero-stat"><span class="stat-n">840+</span><span class="stat-l">Товаров</span></div>
+      <div class="hero-stat"><span class="stat-n">12</span><span class="stat-l">Брендов</span></div>
+      <div class="hero-stat"><span class="stat-n">9 лет</span><span class="stat-l">Работаем</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="cats-section">
+  <div class="section-hdr">
+    <div class="section-tag">Разделы каталога</div>
+    <h2>Всё для охоты</h2>
+    <div class="section-line"></div>
+  </div>
+  <div class="cats-grid">
+    @foreach (var c in _cats)
+    {
+      <div class="cat-card" @onclick='()=>Nav.NavigateTo($"/catalog?slug={c.Slug}")'>
+        <ProductIcon Name="@TaigaArsenal.Web.IconHelper.GetIcon(c.Slug)" Class="cat-icon" />
+        <div class="cat-name">@c.Name</div>
+      </div>
+    }
+  </div>
+</section>
+
+<section class="featured-section">
+  <div class="section-hdr">
+    <div class="section-tag">Популярное</div>
+    <h2>Рекомендуем</h2>
+    <div class="section-line"></div>
+  </div>
+  <div class="products-grid">
+    @foreach (var p in _featured) { <ProductCard Product="p" /> }
+  </div>
+  <div class="center-btn"><a href="/catalog" class="btn-outline">Весь каталог →</a></div>
+</section>
+
+<div class="license-banner-wrap">
+  <div class="license-banner">
+    <div>
+      <h3>Нужна помощь с лицензией?</h3>
+      <p>Помогаем оформить документы на нарезное и гладкоствольное оружие. Загрузите сканы — проверим и подскажем следующие шаги. Срок рассмотрения от 5 рабочих дней.</p>
+    </div>
+    <a href="/account/licenses/new" class="btn-amber">Подать заявку онлайн</a>
+  </div>
+</div>
+
+<section class="support-section">
+  <div class="support-grid">
+    <div class="support-info">
+      <div class="section-tag" style="text-align:left">Помощь</div>
+      <h3>Есть вопросы?<br/>Мы поможем</h3>
+      <p>Консультанты помогут подобрать оружие и объяснят порядок оформления документов. Среднее время ответа — 2 часа.</p>
+      <div class="contacts">
+        <div class="contact-row">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;color:var(--khaki)"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.8 19.79 19.79 0 01.07 1.18 2 2 0 012 0h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>
+          +7 (800) 555-8249 · Бесплатно
+        </div>
+        <div class="contact-row">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;color:var(--khaki)"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          support@taiga-arsenal.ru
+        </div>
+        <div class="contact-row">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;color:var(--khaki)"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Пн–Сб · 9:00–20:00 МСК
+        </div>
+      </div>
+    </div>
+    <div class="support-cta-box">
+      <div class="form-title">Написать в поддержку</div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:20px;line-height:1.65">Создайте обращение в личном кабинете — наши специалисты ответят в течение 2 часов.</p>
+      <a href="/account/tickets/new" class="btn-primary" style="display:inline-flex">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        Создать обращение
+      </a>
+    </div>
+  </div>
+</section>
+@code {
+  IReadOnlyList<Category> _cats = [];
+  IReadOnlyList<Product>  _featured = [];
+  protected override async Task OnInitializedAsync()
+  {
+    _cats     = await ProductService.GetCategoriesAsync();
+    _featured = (await ProductService.GetAllAsync()).Take(6).ToList();
+  }
+}

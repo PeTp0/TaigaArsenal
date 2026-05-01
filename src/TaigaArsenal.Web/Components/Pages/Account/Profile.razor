@@ -1,0 +1,99 @@
+@page "/account/profile"
+@attribute [Authorize]
+@using TaigaArsenal.Domain.Entities
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Authorization
+@inject UserManager<ApplicationUser> UserManager
+@inject IToastService Toast
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Профиль — ТАЙГА</PageTitle>
+
+<div class="page-content">
+    <div class="page-hdr">
+        <div class="section-tag">Личный кабинет</div>
+        <h1>Профиль</h1>
+    </div>
+    <AccountNav Active="profile" />
+
+    @if (_user != null)
+    {
+        <div class="account-card">
+            <div class="card-title">Личные данные</div>
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label class="form-label">Имя</label>
+                    <input class="form-input" @bind="_first" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Фамилия</label>
+                    <input class="form-input" @bind="_last" />
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input class="form-input" value="@_user.Email" disabled />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Роль</label>
+                <input class="form-input" value="@_role" disabled />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Аккаунт создан</label>
+                <input class="form-input" value="@_user.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")" disabled />
+            </div>
+            <button class="btn-primary" @onclick="Save">Сохранить изменения</button>
+        </div>
+
+        <div class="account-card" style="margin-top:16px">
+            <div class="card-title">Сменить пароль</div>
+            <div class="form-group">
+                <label class="form-label">Текущий пароль</label>
+                <input class="form-input" type="password" @bind="_oldPwd" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Новый пароль</label>
+                <input class="form-input" type="password" @bind="_newPwd" />
+            </div>
+            @if (!string.IsNullOrEmpty(_pwdError))
+            {
+                <div class="form-error">@_pwdError</div>
+            }
+            <button class="btn-outline" @onclick="ChangePwd">Сменить пароль</button>
+        </div>
+    }
+</div>
+
+@code {
+    ApplicationUser? _user;
+    string _first="", _last="", _role="", _oldPwd="", _newPwd="", _pwdError="";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var s   = await Auth.GetAuthenticationStateAsync();
+        var uid = s.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (uid == null) return;
+        _user  = await UserManager.FindByIdAsync(uid);
+        if (_user == null) return;
+        _first = _user.FirstName; _last = _user.LastName;
+        var roles = await UserManager.GetRolesAsync(_user);
+        _role = roles.FirstOrDefault() ?? "User";
+    }
+
+    async Task Save()
+    {
+        if (_user == null) return;
+        _user.FirstName = _first; _user.LastName = _last;
+        await UserManager.UpdateAsync(_user);
+        Toast.ShowSuccess("Профиль сохранён");
+    }
+
+    async Task ChangePwd()
+    {
+        _pwdError = "";
+        if (_user == null) return;
+        var r = await UserManager.ChangePasswordAsync(_user, _oldPwd, _newPwd);
+        if (r.Succeeded) { Toast.ShowSuccess("Пароль изменён"); _oldPwd=_newPwd=""; }
+        else _pwdError = string.Join(", ", r.Errors.Select(e => e.Description));
+    }
+}

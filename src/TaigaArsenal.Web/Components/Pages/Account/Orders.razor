@@ -1,0 +1,76 @@
+@page "/account"
+@page "/account/orders"
+@attribute [Authorize]
+@using TaigaArsenal.Domain.Entities
+@using TaigaArsenal.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@inject IOrderService OrderService
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Мои заказы — ТАЙГА</PageTitle>
+
+<div class="page-content">
+    <div class="page-hdr">
+        <div class="section-tag">Личный кабинет</div>
+        <h1>Мои заказы</h1>
+    </div>
+    <AccountNav Active="orders" />
+
+    @if (!_orders.Any())
+    {
+        <div class="empty-state">
+            <div style="font-size:48px">📦</div>
+            <h3>Заказов пока нет</h3>
+            <a href="/catalog" class="btn-primary">Перейти в каталог</a>
+        </div>
+    }
+    else
+    {
+        @foreach (var o in _orders)
+        {
+            <div class="account-card">
+                <div class="order-header">
+                    <div>
+                        <span class="order-id">Заказ №@o.Id</span>
+                        <span class="order-date">от @o.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</span>
+                    </div>
+                    <span class="status-badge @StatusClass(o.Status)">@StatusLabel(o.Status)</span>
+                </div>
+                @foreach (var item in o.Items)
+                {
+                    <div class="order-item-row">
+                        <span>@item.Product.Name × @item.Quantity</span>
+                        <span>@((item.UnitPrice * item.Quantity).ToString("N0")) ₽</span>
+                    </div>
+                }
+                <div class="order-total">Итого: @o.TotalAmount.ToString("N0") ₽</div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    IReadOnlyList<Order> _orders = [];
+    protected override async Task OnInitializedAsync()
+    {
+        var s  = await Auth.GetAuthenticationStateAsync();
+        var id = s.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (id != null) _orders = await OrderService.GetUserOrdersAsync(id);
+    }
+    static string StatusClass(OrderStatus s) => s switch
+    {
+        OrderStatus.Paid      => "status-paid",
+        OrderStatus.Shipped   => "status-shipped",
+        OrderStatus.Delivered => "status-delivered",
+        OrderStatus.Cancelled => "status-cancelled",
+        _ => "status-pending"
+    };
+    static string StatusLabel(OrderStatus s) => s switch
+    {
+        OrderStatus.Paid      => "Оплачен",
+        OrderStatus.Shipped   => "В пути",
+        OrderStatus.Delivered => "Доставлен",
+        OrderStatus.Cancelled => "Отменён",
+        _ => "Ожидает оплаты"
+    };
+}

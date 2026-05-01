@@ -1,0 +1,129 @@
+@page "/cart"
+@attribute [Authorize]
+@inject ICartService    CartService
+@inject ILicenseService LicenseService
+@inject IToastService   Toast
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Корзина — ТАЙГА</PageTitle>
+
+<div class="page-content">
+    <div class="page-hdr">
+        <div class="section-tag">Покупки</div>
+        <h1>Корзина</h1>
+    </div>
+
+    @if (_userCart == null || !_userCart.Items.Any())
+    {
+        <div class="empty-state">
+            <svg class="empty-state-icon" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            <h3>Корзина пуста</h3>
+            <p>Добавьте товары из каталога</p>
+            <a href="/catalog" class="btn-primary">Перейти в каталог</a>
+        </div>
+    }
+    else
+    {
+        <div class="cart-layout">
+            <div class="cart-items">
+                @foreach (var item in _userCart.Items)
+                {
+                    <div class="cart-row">
+                        <div class="cart-item-emoji"><ProductIcon Name="@TaigaArsenal.Web.IconHelper.GetIcon(item.Product.Category?.Slug)" Class="cart-icon" /></div>
+                        <div class="cart-item-info">
+                            <div class="cart-item-name">@item.Product.Name</div>
+                            <div class="cart-item-brand">@item.Product.Brand</div>
+                            @if (item.Product.RequiresLicense && !_approvedIds.Contains(item.ProductId))
+                            {
+                                <div class="cart-warning">⚠ Требуется одобренная лицензия</div>
+                            }
+                        </div>
+                        <div class="cart-qty">
+                            <button class="qty-btn" @onclick="()=>ChangeQty(item, item.Quantity - 1)">−</button>
+                            <span class="qty-val">@item.Quantity</span>
+                            <button class="qty-btn" @onclick="()=>ChangeQty(item, item.Quantity + 1)">+</button>
+                        </div>
+                        <div class="cart-item-price">@((item.Product.Price * item.Quantity).ToString("N0")) ₽</div>
+                        <button class="cart-remove" @onclick="()=>RemoveItem(item)" title="Удалить">✕</button>
+                    </div>
+                }
+            </div>
+
+            <div class="cart-summary">
+                <div class="summary-card">
+                    <div class="summary-title">Итого</div>
+                    <div class="summary-rows">
+                        <div class="summary-row">
+                            <span>Товары (@_userCart.Items.Sum(i => i.Quantity) шт.)</span>
+                            <span>@_total.ToString("N0") ₽</span>
+                        </div>
+                        <div class="summary-row"><span>Доставка</span><span>Бесплатно</span></div>
+                    </div>
+                    <div class="summary-total">
+                        <span>К оплате</span>
+                        <span>@_total.ToString("N0") ₽</span>
+                    </div>
+                    @if (_blockedByLicense)
+                    {
+                        <div class="summary-warning">
+                            ⚠ В корзине есть товары, требующие одобренную лицензию. Оформление заблокировано.
+                        </div>
+                    }
+                    <button class="btn-primary btn-block" @onclick="GoCheckout" disabled="@_blockedByLicense">
+                        Оформить заказ
+                    </button>
+                    <a href="/catalog" class="btn-outline btn-block" style="text-align:center;display:block;margin-top:8px">
+                        Продолжить покупки
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    TaigaArsenal.Domain.Entities.Cart? _userCart;
+    decimal      _total;
+    HashSet<int> _approvedIds = [];
+    bool         _blockedByLicense;
+    string?      _userId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Auth.GetAuthenticationStateAsync();
+        _userId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (_userId == null) return;
+        await Reload();
+    }
+
+    async Task Reload()
+    {
+        _userCart = await CartService.GetCartAsync(_userId!);
+        _total = _userCart?.Items.Sum(i => i.Product.Price * i.Quantity) ?? 0;
+        _approvedIds.Clear();
+        if (_userCart != null)
+        {
+            foreach (var item in _userCart.Items.Where(i => i.Product.RequiresLicense))
+                if (await LicenseService.HasApprovedAsync(_userId!, item.ProductId))
+                    _approvedIds.Add(item.ProductId);
+        }
+        _blockedByLicense = _userCart?.Items
+            .Any(i => i.Product.RequiresLicense && !_approvedIds.Contains(i.ProductId)) ?? false;
+    }
+
+    async Task ChangeQty(CartItem item, int qty)
+    {
+        await CartService.UpdateQtyAsync(item.Id, qty);
+        await Reload();
+    }
+
+    async Task RemoveItem(CartItem item)
+    {
+        await CartService.RemoveItemAsync(item.Id);
+        Toast.ShowInfo("Товар удалён из корзины");
+        await Reload();
+    }
+
+    void GoCheckout() => Nav.NavigateTo("/checkout");
+}

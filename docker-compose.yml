@@ -1,0 +1,43 @@
+version: '3.9'
+
+services:
+
+  db:
+    image: postgres:16-alpine
+    container_name: taiga_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       taiga_db
+      POSTGRES_USER:     taiga
+      POSTGRES_PASSWORD: taiga_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taiga -d taiga_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: taiga_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=taiga_db;Username=taiga;Password=taiga_pass"
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://+:80"
+    ports:
+      - "8080:80"
+    volumes:
+      - uploads_data:/app/wwwroot/uploads
+
+volumes:
+  postgres_data:
+  uploads_data:

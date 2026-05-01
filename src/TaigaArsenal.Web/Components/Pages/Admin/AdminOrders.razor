@@ -1,0 +1,71 @@
+@page "/admin/orders"
+@attribute [Authorize(Roles = "Admin,Consultant")]
+@using TaigaArsenal.Domain.Entities
+@using TaigaArsenal.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@inject IOrderService OrderService
+@inject IToastService Toast
+
+<PageTitle>Заказы — Панель управления</PageTitle>
+
+<div class="page-content">
+    <div class="page-hdr"><div class="section-tag">Управление</div><h1>Заказы</h1></div>
+    <AdminNav Active="orders" />
+
+    <div class="admin-table-wrap">
+        <table class="admin-table">
+            <thead><tr><th>№</th><th>Покупатель</th><th>Дата</th><th>Сумма</th><th>Адрес</th><th>Статус</th><th>Изменить статус</th></tr></thead>
+            <tbody>
+                @foreach (var o in _orders)
+                {
+                    <tr>
+                        <td>#@o.Id</td>
+                        <td>@o.User.Email</td>
+                        <td>@o.CreatedAt.ToLocalTime().ToString("dd.MM.yy HH:mm")</td>
+                        <td>@o.TotalAmount.ToString("N0") ₽</td>
+                        <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis">@o.Address</td>
+                        <td><span class="status-badge @SClass(o.Status)">@SLabel(o.Status)</span></td>
+                        <td>
+                            <select class="form-select" style="padding:4px 8px;font-size:12px"
+                                    value="@o.Status.ToString()"
+                                    @onchange="e=>ChangeStatus(o, e.Value?.ToString())">
+                                @foreach (var s in Enum.GetValues<OrderStatus>())
+                                {
+                                    <option value="@s.ToString()">@SLabel(s)</option>
+                                }
+                            </select>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    IReadOnlyList<Order> _orders = [];
+    protected override async Task OnInitializedAsync() => _orders = await OrderService.GetAllOrdersAsync();
+
+    async Task ChangeStatus(Order o, string? val)
+    {
+        if (Enum.TryParse<OrderStatus>(val, out var s))
+        {
+            await OrderService.UpdateStatusAsync(o.Id, s);
+            Toast.ShowSuccess($"Статус заказа #{o.Id} обновлён");
+            _orders = await OrderService.GetAllOrdersAsync();
+        }
+    }
+
+    static string SClass(OrderStatus s) => s switch
+    {
+        OrderStatus.Paid=>"status-paid", OrderStatus.Shipped=>"status-shipped",
+        OrderStatus.Delivered=>"status-delivered", OrderStatus.Cancelled=>"status-cancelled",
+        _=>"status-pending"
+    };
+    static string SLabel(OrderStatus s) => s switch
+    {
+        OrderStatus.Paid=>"Оплачен", OrderStatus.Shipped=>"В пути",
+        OrderStatus.Delivered=>"Доставлен", OrderStatus.Cancelled=>"Отменён",
+        _=>"Ожидает оплаты"
+    };
+}

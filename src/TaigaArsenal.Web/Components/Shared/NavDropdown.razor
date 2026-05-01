@@ -1,0 +1,79 @@
+@* дропдаун меню пользователя — чистый html, открывается через onclick прямо в атрибуте
+   раньше пробовали blazor-state и js-файл, но ни то ни другое не работало стабильно
+   поэтому используем inline onclick — он выполняется сразу после рендера, без зависимостей *@
+<div style="position:relative">
+    <button class="nav-user-btn" type="button"
+            onclick="var m=document.getElementById('ddMenu');m.style.display=m.style.display==='block'?'none':'block'">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+        </svg>
+        @UserName
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M6 9l6 6 6-6"/>
+        </svg>
+    </button>
+
+    @* само меню — скрыто по умолчанию через style, js переключает display *@
+    <div id="ddMenu" style="display:none;position:absolute;top:calc(100% + 8px);right:0;background:rgba(8,16,7,0.99);border:1px solid rgba(107,142,35,0.45);border-radius:10px;padding:6px 0;min-width:215px;box-shadow:0 20px 60px rgba(0,0,0,0.85);z-index:9999;">
+        <div style="padding:9px 16px 6px;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#7a8a60;font-weight:600">@Email</div>
+        <a href="/account/orders"   class="dd-item" onclick="document.getElementById('ddMenu').style.display='none'">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3H8a2 2 0 00-2 2v2h12V5a2 2 0 00-2-2z"/></svg>
+            Мои заказы
+        </a>
+        <a href="/account/licenses" class="dd-item" onclick="document.getElementById('ddMenu').style.display='none'">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Мои лицензии
+        </a>
+        <a href="/account/tickets"  class="dd-item" onclick="document.getElementById('ddMenu').style.display='none'">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+            Поддержка
+        </a>
+        <a href="/account/profile"  class="dd-item" onclick="document.getElementById('ddMenu').style.display='none'">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+            Профиль
+        </a>
+        @if (IsAdmin)
+        {
+            <div style="height:1px;background:rgba(107,142,35,0.18);margin:5px 0"></div>
+            <a href="/admin" class="dd-item" onclick="document.getElementById('ddMenu').style.display='none'">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                Панель управления
+            </a>
+        }
+        @if (IsSupport)
+        {
+            <div style="height:1px;background:rgba(107,142,35,0.18);margin:5px 0"></div>
+            <a href="/admin/tickets" class="dd-item" onclick="document.getElementById('ddMenu').style.display='none'">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                Тикеты поддержки
+            </a>
+        }
+        <div style="height:1px;background:rgba(107,142,35,0.18);margin:5px 0"></div>
+        <a href="/auth/logout" class="dd-item" onclick="document.getElementById('ddMenu').style.display='none'">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Выйти
+        </a>
+    </div>
+</div>
+
+@* закрытие по клику вне — добавляем один раз при рендере компонента *@
+<script>
+(function(){
+  document.addEventListener('click', function(e) {
+    var m = document.getElementById('ddMenu');
+    if(!m) return;
+    // если клик не внутри дропдауна и не на кнопке — закрываем
+    if(!e.target.closest('#ddMenu') && !e.target.closest('.nav-user-btn')) {
+      m.style.display = 'none';
+    }
+  }, true);
+})();
+</script>
+
+@code {
+    [Parameter] public string UserName  { get; set; } = "";
+    [Parameter] public string Email     { get; set; } = "";
+    [Parameter] public bool   IsAdmin   { get; set; }
+    [Parameter] public bool   IsSupport { get; set; }
+}

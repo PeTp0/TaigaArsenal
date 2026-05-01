@@ -1,0 +1,32 @@
+<Router AppAssembly="typeof(App).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    <RedirectToLogin />
+                }
+                else
+                {
+                    <LayoutView Layout="typeof(Layout.MainLayout)">
+                        <div class="page-content" style="text-align:center;padding:80px 20px">
+                            <h2>Доступ запрещён</h2>
+                            <p>У вас недостаточно прав для просмотра этой страницы.</p>
+                            <a href="/" class="btn-primary">На главную</a>
+                        </div>
+                    </LayoutView>
+                }
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(Layout.MainLayout)">
+            <div class="page-content" style="text-align:center;padding:80px 20px">
+                <h1 style="font-size:80px;color:var(--gold);font-family:'Playfair Display',serif">404</h1>
+                <p>Страница не найдена</p>
+                <a href="/" class="btn-primary">На главную</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

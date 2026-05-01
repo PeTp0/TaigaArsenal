@@ -1,0 +1,115 @@
+@page "/checkout"
+@attribute [Authorize]
+@using TaigaArsenal.Domain.Entities
+@using TaigaArsenal.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@inject IOrderService  OrderService
+@inject ICartService   CartService
+@inject IToastService  Toast
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Оформление заказа — ТАЙГА</PageTitle>
+
+<div class="page-content" style="max-width:680px">
+    <div class="page-hdr">
+        <div class="section-tag">Покупка</div>
+        <h1>Оформление заказа</h1>
+    </div>
+
+    @if (_placed)
+    {
+        <div class="success-block">
+            <div class="success-icon">✓</div>
+            <h2>Заказ №@_orderId оформлен!</h2>
+            <p>Мы свяжемся с вами по указанному номеру телефона для подтверждения.</p>
+            <a href="/account/orders" class="btn-primary">Мои заказы</a>
+        </div>
+    }
+    else
+    {
+        <div class="checkout-form">
+            <div class="form-section">
+                <div class="form-section-title">Контактные данные</div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label class="form-label">Имя</label>
+                        <input class="form-input" @bind="_firstName" placeholder="Иван" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Фамилия</label>
+                        <input class="form-input" @bind="_lastName" placeholder="Иванов" />
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Телефон</label>
+                    <input class="form-input" @bind="_phone" placeholder="+7 900 000-00-00" />
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title">Доставка</div>
+                <div class="form-group">
+                    <label class="form-label">Адрес доставки</label>
+                    <input class="form-input" @bind="_address" placeholder="Город, улица, дом, квартира" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Комментарий к заказу (необязательно)</label>
+                    <textarea class="form-textarea" @bind="_comment" placeholder="Пожелания, удобное время доставки..."></textarea>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <div class="form-error">@_error</div>
+            }
+
+            <button class="btn-primary btn-block" @onclick="Place" disabled="@_loading">
+                @(_loading ? "Оформляем..." : "Подтвердить заказ")
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    string _firstName = "";
+    string _lastName  = "";
+    string _phone     = "";
+    string _address   = "";
+    string _comment   = "";
+    string _error     = "";
+    bool   _loading;
+    bool   _placed;
+    int    _orderId;
+    string? _userId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Auth.GetAuthenticationStateAsync();
+        _userId = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var cart = await CartService.GetCartAsync(_userId!);
+        if (cart == null || !cart.Items.Any()) Nav.NavigateTo("/cart");
+    }
+
+    async Task Place()
+    {
+        _error = "";
+        if (string.IsNullOrWhiteSpace(_phone))   { _error = "Укажите телефон"; return; }
+        if (string.IsNullOrWhiteSpace(_address))  { _error = "Укажите адрес доставки"; return; }
+
+        _loading = true;
+        try
+        {
+            var fullName = $"{_firstName} {_lastName}".Trim();
+            var order = await OrderService.PlaceOrderAsync(_userId!, _address.Trim(), _phone.Trim(), _comment);
+            _orderId = order.Id;
+            _placed  = true;
+            Toast.ShowSuccess($"Заказ №{order.Id} успешно оформлен!");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally { _loading = false; }
+    }
+}

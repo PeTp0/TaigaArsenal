@@ -1,0 +1,177 @@
+@page "/account/tickets"
+@page "/account/tickets/new"
+@attribute [Authorize]
+@using TaigaArsenal.Domain.Entities
+@using TaigaArsenal.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@inject ISupportService SupportService
+@inject IToastService   Toast
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Поддержка — ТАЙГА</PageTitle>
+
+<div class="page-content">
+    <div class="page-hdr">
+        <div class="section-tag">Личный кабинет</div>
+        <h1>Обращения в поддержку</h1>
+    </div>
+    <AccountNav Active="tickets" />
+
+    @if (_activeTicket != null)
+    {
+        <!-- TICKET DIALOG -->
+        <div style="margin-bottom:12px">
+            <button class="btn-outline" @onclick="CloseDialog">← Назад к списку</button>
+        </div>
+        <div class="account-card">
+            <div class="ticket-header">
+                <div>
+                    <div class="ticket-subject">@_activeTicket.Subject</div>
+                    <div class="ticket-meta">Создано @_activeTicket.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <span class="status-badge @TktClass(_activeTicket.Status)">@TktLabel(_activeTicket.Status)</span>
+                    @if (_activeTicket.Status != TicketStatus.Closed)
+                    {
+                        <button class="btn-outline" style="padding:5px 12px;font-size:11px" @onclick="CloseTicket">Закрыть</button>
+                    }
+                </div>
+            </div>
+            <div class="messages-thread">
+                @foreach (var msg in _activeTicket.Messages.OrderBy(m => m.CreatedAt))
+                {
+                    <div class="msg-bubble @(msg.IsStaff ? "msg-staff" : "msg-user")">
+                        <div class="msg-author">@msg.AuthorName @(msg.IsStaff ? "· Поддержка" : "")</div>
+                        <div class="msg-body">@msg.Body</div>
+                        <div class="msg-time">@msg.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm")</div>
+                    </div>
+                }
+            </div>
+            @if (_activeTicket.Status != TicketStatus.Closed)
+            {
+                <div class="reply-form">
+                    <textarea class="form-textarea" @bind="_replyText" placeholder="Ваш ответ..."></textarea>
+                    <button class="btn-primary" @onclick="SendReply" disabled="@string.IsNullOrWhiteSpace(_replyText)">
+                        Отправить
+                    </button>
+                </div>
+            }
+        </div>
+    }
+    else if (_showNew)
+    {
+        <div class="account-card">
+            <div class="card-title">Новое обращение</div>
+            <div class="form-group">
+                <label class="form-label">Тема</label>
+                <select class="form-select" @bind="_newSubject">
+                    <option>Вопрос по товару</option>
+                    <option>Помощь с лицензией</option>
+                    <option>Статус заказа</option>
+                    <option>Возврат / обмен</option>
+                    <option>Другое</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Сообщение</label>
+                <textarea class="form-textarea" style="min-height:120px" @bind="_newMessage" placeholder="Опишите вопрос подробно..."></textarea>
+            </div>
+            <div style="display:flex;gap:12px">
+                <button class="btn-primary" @onclick="CreateTicket">Отправить</button>
+                <button class="btn-outline" @onclick='()=>_showNew=false'>Отмена</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <h3 style="font-size:18px;color:var(--cream)">Мои обращения</h3>
+            <button class="btn-primary" @onclick="()=>_showNew=true">+ Новое обращение</button>
+        </div>
+
+        @if (!_tickets.Any())
+        {
+            <div class="empty-state" style="padding:40px">
+                <p>Обращений пока нет</p>
+            </div>
+        }
+        else
+        {
+            @foreach (var t in _tickets)
+            {
+                <div class="account-card ticket-row-card" @onclick="()=>OpenTicket(t)">
+                    <div class="ticket-header">
+                        <div>
+                            <div class="ticket-subject">@t.Subject</div>
+                            <div class="ticket-meta">@t.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</div>
+                        </div>
+                        <span class="status-badge @TktClass(t.Status)">@TktLabel(t.Status)</span>
+                    </div>
+                </div>
+            }
+        }
+    }
+</div>
+
+@code {
+    IReadOnlyList<SupportTicket> _tickets = [];
+    SupportTicket? _activeTicket;
+    bool   _showNew;
+    string _newSubject = "Вопрос по товару";
+    string _newMessage = "";
+    string _replyText  = "";
+    string? _userId;
+    string  _userName  = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var s   = await Auth.GetAuthenticationStateAsync();
+        _userId = s.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        _userName = s.User.Identity?.Name?.Split('@')[0] ?? "Пользователь";
+        await Reload();
+        if (Nav.Uri.Contains("/new")) _showNew = true;
+    }
+
+    async Task Reload() { if (_userId != null) _tickets = await SupportService.GetUserTicketsAsync(_userId); }
+
+    async Task OpenTicket(SupportTicket t) { _activeTicket = await SupportService.GetWithMessagesAsync(t.Id); }
+    void CloseDialog() { _activeTicket = null; _ = Reload(); }
+
+    async Task CreateTicket()
+    {
+        if (string.IsNullOrWhiteSpace(_newMessage)) return;
+        await SupportService.CreateAsync(_userId!, _newSubject, _newMessage, _userName);
+        Toast.ShowSuccess("Обращение создано!");
+        _showNew=false; _newMessage="";
+        await Reload();
+    }
+
+    async Task SendReply()
+    {
+        if (_activeTicket == null || string.IsNullOrWhiteSpace(_replyText)) return;
+        await SupportService.AddMessageAsync(_activeTicket.Id, _userId!, _userName, _replyText, false);
+        _replyText = "";
+        _activeTicket = await SupportService.GetWithMessagesAsync(_activeTicket.Id);
+    }
+
+    async Task CloseTicket()
+    {
+        if (_activeTicket == null) return;
+        await SupportService.SetStatusAsync(_activeTicket.Id, TicketStatus.Closed);
+        _activeTicket = await SupportService.GetWithMessagesAsync(_activeTicket.Id);
+    }
+
+    static string TktClass(TicketStatus s) => s switch
+    {
+        TicketStatus.InProgress => "status-shipped",
+        TicketStatus.Closed     => "status-cancelled",
+        _ => "status-pending"
+    };
+    static string TktLabel(TicketStatus s) => s switch
+    {
+        TicketStatus.InProgress => "В обработке",
+        TicketStatus.Closed     => "Закрыто",
+        _ => "Открыто"
+    };
+}

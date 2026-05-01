@@ -1,0 +1,104 @@
+@page "/admin/licenses"
+@attribute [Authorize(Roles = "Admin")]
+@using TaigaArsenal.Domain.Entities
+@using TaigaArsenal.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@inject ILicenseService LicenseService
+@inject IToastService   Toast
+
+<PageTitle>Лицензии — Панель управления</PageTitle>
+
+<div class="page-content">
+    <div class="page-hdr"><div class="section-tag">Управление</div><h1>Заявки на лицензии</h1></div>
+    <AdminNav Active="licenses" />
+
+    @if (_reviewing != null)
+    {
+        <div class="account-card">
+            <div class="card-title">Заявка №@_reviewing.Id — @_reviewing.User.Email</div>
+            <div class="detail-specs" style="margin-bottom:16px">
+                <div class="spec-row"><span>Оружие</span><span>@_reviewing.Product.Name</span></div>
+                <div class="spec-row"><span>ФИО</span><span>@_reviewing.FullName</span></div>
+                <div class="spec-row"><span>Паспорт</span><span>@_reviewing.PassportSeries @_reviewing.PassportNumber</span></div>
+                <div class="spec-row"><span>Адрес</span><span>@_reviewing.Address</span></div>
+                @if (!string.IsNullOrEmpty(_reviewing.DocumentPath))
+                {
+                    <div class="spec-row"><span>Документ</span><span><a href="@_reviewing.DocumentPath" target="_blank" class="link">Скачать</a></span></div>
+                }
+                <div class="spec-row"><span>Подана</span><span>@_reviewing.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span></div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Комментарий администратора</label>
+                <textarea class="form-textarea" @bind="_comment" placeholder="Укажите причину отклонения или условия одобрения..."></textarea>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:8px">
+                <button class="btn-primary" @onclick="()=>Review(LicenseStatus.Approved)">✓ Одобрить</button>
+                <button class="btn-danger-btn" @onclick="()=>Review(LicenseStatus.Rejected)">✗ Отклонить</button>
+                <button class="btn-outline" @onclick="()=>_reviewing=null">Отмена</button>
+            </div>
+        </div>
+    }
+
+    <div class="filter-row" style="margin-bottom:16px;display:flex;gap:8px">
+        @foreach (var f in new[]{("all","Все"),("pending","На рассмотрении"),("approved","Одобрены"),("rejected","Отклонены")})
+        {
+            <button class="filter-btn @(_filter==f.Item1?"active":"")" @onclick="()=>{ _filter=f.Item1; }">@f.Item2</button>
+        }
+    </div>
+
+    <div class="admin-table-wrap">
+        <table class="admin-table">
+            <thead><tr><th>№</th><th>Пользователь</th><th>Оружие</th><th>Подана</th><th>Статус</th><th>Действия</th></tr></thead>
+            <tbody>
+                @foreach (var r in Filtered)
+                {
+                    <tr>
+                        <td>@r.Id</td>
+                        <td>@r.User.Email</td>
+                        <td>@r.Product.Name</td>
+                        <td>@r.CreatedAt.ToLocalTime().ToString("dd.MM.yy")</td>
+                        <td><span class="status-badge @LClass(r.Status)">@LLabel(r.Status)</span></td>
+                        <td>
+                            <button class="btn-sm" @onclick="()=>OpenReview(r)">Рассмотреть</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    IReadOnlyList<LicenseRequest> _requests = [];
+    LicenseRequest? _reviewing;
+    string _comment = "";
+    string _filter  = "all";
+
+    IEnumerable<LicenseRequest> Filtered => _filter switch
+    {
+        "pending"  => _requests.Where(r => r.Status == LicenseStatus.Pending),
+        "approved" => _requests.Where(r => r.Status == LicenseStatus.Approved),
+        "rejected" => _requests.Where(r => r.Status == LicenseStatus.Rejected),
+        _ => _requests
+    };
+
+    protected override async Task OnInitializedAsync() => _requests = await LicenseService.GetAllRequestsAsync();
+
+    async Task Review(LicenseStatus status)
+    {
+        if (_reviewing == null) return;
+        await LicenseService.ReviewAsync(_reviewing.Id, status, _comment);
+        Toast.ShowSuccess(status == LicenseStatus.Approved ? "Заявка одобрена" : "Заявка отклонена");
+        _reviewing = null; _comment = "";
+        _requests = await LicenseService.GetAllRequestsAsync();
+    }
+
+    void OpenReview(LicenseRequest r)
+    {
+        _reviewing = r;
+        _comment   = r.AdminComment ?? "";
+    }
+
+    static string LClass(LicenseStatus s) => s switch { LicenseStatus.Approved=>"status-delivered", LicenseStatus.Rejected=>"status-cancelled", _=>"status-pending" };
+    static string LLabel(LicenseStatus s) => s switch { LicenseStatus.Approved=>"Одобрена", LicenseStatus.Rejected=>"Отклонена", _=>"На рассмотрении" };
+}

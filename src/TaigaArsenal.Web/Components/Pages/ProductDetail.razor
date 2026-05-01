@@ -1,0 +1,135 @@
+@page "/product/{Id:int}"
+@using TaigaArsenal.Domain.Entities
+@using TaigaArsenal.Services.Interfaces
+@inject IProductService  ProductService
+@inject ICartService     CartService
+@inject ILicenseService  LicenseService
+@inject IToastService    Toast
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@(_p?.Name ?? "Товар") — ТАЙГА</PageTitle>
+
+@if (_p == null)
+{
+    <div class="page-content"><div class="loading-state">Загружаем...</div></div>
+}
+else
+{
+<div class="page-content">
+    <div class="breadcrumb">
+        <a href="/catalog">Каталог</a> / <a href="/catalog?slug=@_p.Category.Slug">@_p.Category.Name</a> / @_p.Name
+    </div>
+
+    <div class="product-detail-grid">
+        <div class="product-detail-img">
+            @if (!string.IsNullOrEmpty(_p.ImageUrl))
+            {
+                <img src="@(_p.ImageUrl + "?v=2")" alt="@_p.Name"
+                     style="max-width:100%;max-height:260px;object-fit:contain;border-radius:8px" />
+            }
+            else
+            {
+                <div style="display:flex;align-items:center;justify-content:center;width:100%;height:220px">
+                    <span class="product-icon-fa" style="font-size:100px;color:rgba(107,142,35,0.5)">
+                        <ProductIcon Name="@TaigaArsenal.Web.IconHelper.GetIcon(_p.Category == null ? null : _p.Category.Slug)" />
+                    </span>
+                </div>
+            }
+            @if (_p.RequiresLicense)
+            {
+                <div class="license-notice">
+                    <span>⚠️</span>
+                    <span>Данный товар требует наличия действующей лицензии на приобретение оружия</span>
+                </div>
+            }
+        </div>
+
+        <div class="product-detail-info">
+            <div class="detail-brand">@_p.Brand @(_p.Category != null ? "· " + _p.Category.Name : "")</div>
+            <h1 class="detail-name">@_p.Name</h1>
+
+            <div class="detail-price-row">
+                <span class="detail-price">@_p.Price.ToString("N0") ₽</span>
+                @if (_p.OldPrice.HasValue)
+                {
+                    <span class="detail-old-price">@_p.OldPrice.Value.ToString("N0") ₽</span>
+                    <span class="detail-discount">−@(Math.Round((1 - _p.Price / _p.OldPrice.Value) * 100))%</span>
+                }
+            </div>
+
+            <div class="detail-stock @(_p.Stock > 0 ? "in-stock" : "out-stock")">
+                @(_p.Stock > 0 ? $"✓ В наличии ({_p.Stock} шт.)" : "✗ Нет в наличии")
+            </div>
+
+            <div class="detail-specs">
+                @if (!string.IsNullOrEmpty(_p.Caliber))      { <div class="spec-row"><span>Калибр</span><span>@_p.Caliber</span></div> }
+                @if (!string.IsNullOrEmpty(_p.BarrelLength))  { <div class="spec-row"><span>Длина ствола</span><span>@_p.BarrelLength</span></div> }
+                @if (!string.IsNullOrEmpty(_p.Country))       { <div class="spec-row"><span>Страна</span><span>@_p.Country</span></div> }
+                @foreach (var ch in _p.Characteristics)
+                {
+                    <div class="spec-row"><span>@ch.Key</span><span>@ch.Value</span></div>
+                }
+            </div>
+
+            <div class="detail-actions">
+                @if (_p.RequiresLicense)
+                {
+                    @if (_hasLicense)
+                    {
+                        <div class="license-ok">✓ Лицензия одобрена — можно купить</div>
+                        <button class="btn-primary btn-lg" @onclick="AddToCart" disabled="@(_p.Stock == 0)">
+                            Добавить в корзину
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="btn-amber btn-lg" @onclick='()=>Nav.NavigateTo($"/account/licenses/new?productId={_p.Id}")'>
+                            Подать заявку на лицензию
+                        </button>
+                        <p class="license-hint">После одобрения заявки вы сможете оформить покупку</p>
+                    }
+                }
+                else
+                {
+                    <button class="btn-primary btn-lg" @onclick="AddToCart" disabled="@(_p.Stock == 0)">
+                        В корзину
+                    </button>
+                }
+                <button class="btn-outline" @onclick='()=>Nav.NavigateTo("/catalog")'>← Назад в каталог</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="detail-desc-block">
+        <h2>Описание</h2>
+        <p>@_p.Description</p>
+    </div>
+</div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    Product? _p;
+    bool _hasLicense;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _p = await ProductService.GetByIdAsync(Id);
+        if (_p?.RequiresLicense == true)
+        {
+            var state  = await Auth.GetAuthenticationStateAsync();
+            var userId = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (userId != null) _hasLicense = await LicenseService.HasApprovedAsync(userId, Id);
+        }
+    }
+
+    async Task AddToCart()
+    {
+        var state  = await Auth.GetAuthenticationStateAsync();
+        var userId = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (userId == null) { Nav.NavigateTo("/account/login"); return; }
+        await CartService.AddToCartAsync(userId, Id);
+        Toast.ShowSuccess("Товар добавлен в корзину");
+    }
+}

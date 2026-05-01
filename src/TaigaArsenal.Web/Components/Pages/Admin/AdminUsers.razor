@@ -1,0 +1,86 @@
+@page "/admin/users"
+@attribute [Authorize(Roles = "Admin")]
+@using TaigaArsenal.Domain.Entities
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@inject UserManager<ApplicationUser> UserManager
+@inject IToastService Toast
+
+<PageTitle>Пользователи — Панель управления</PageTitle>
+
+<div class="page-content">
+    <div class="page-hdr"><div class="section-tag">Управление</div><h1>Пользователи</h1></div>
+    <AdminNav Active="users" />
+
+    <div class="admin-table-wrap">
+        <table class="admin-table">
+            <thead><tr><th>Email</th><th>Имя</th><th>Роль</th><th>Зарегистрирован</th><th>Статус</th><th>Действия</th></tr></thead>
+            <tbody>
+                @foreach (var u in _users)
+                {
+                    <tr>
+                        <td>@u.User.Email</td>
+                        <td>@u.User.FirstName @u.User.LastName</td>
+                        <td>
+                            <select class="form-select" style="padding:4px 8px;font-size:12px"
+                                    value="@u.Role"
+                                    @onchange="e=>ChangeRole(u, e.Value?.ToString())">
+                                <option>Admin</option>
+                                <option>Consultant</option>
+                                <option>Support</option>
+                                <option>User</option>
+                            </select>
+                        </td>
+                        <td>@u.User.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</td>
+                        <td>
+                            <span class="status-badge @(u.User.IsBlocked ? "status-cancelled" : "status-delivered")">
+                                @(u.User.IsBlocked ? "Заблокирован" : "Активен")
+                            </span>
+                        </td>
+                        <td>
+                            <button class="btn-sm @(u.User.IsBlocked ? "btn-ok" : "btn-danger")"
+                                    @onclick="()=>ToggleBlock(u)">
+                                @(u.User.IsBlocked ? "Разблокировать" : "Заблокировать")
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    record UserRow(ApplicationUser User, string Role);
+    List<UserRow> _users = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var all = await UserManager.Users.ToListAsync();
+        _users = [];
+        foreach (var u in all)
+        {
+            var roles = await UserManager.GetRolesAsync(u);
+            _users.Add(new UserRow(u, roles.FirstOrDefault() ?? "User"));
+        }
+    }
+
+    async Task ChangeRole(UserRow row, string? newRole)
+    {
+        if (string.IsNullOrEmpty(newRole)) return;
+        var roles = await UserManager.GetRolesAsync(row.User);
+        await UserManager.RemoveFromRolesAsync(row.User, roles);
+        await UserManager.AddToRoleAsync(row.User, newRole);
+        Toast.ShowSuccess($"Роль пользователя {row.User.Email} изменена на {newRole}");
+        var idx = _users.IndexOf(row);
+        _users[idx] = row with { Role = newRole };
+    }
+
+    async Task ToggleBlock(UserRow row)
+    {
+        row.User.IsBlocked = !row.User.IsBlocked;
+        await UserManager.UpdateAsync(row.User);
+        Toast.ShowInfo(row.User.IsBlocked ? $"{row.User.Email} заблокирован" : $"{row.User.Email} разблокирован");
+    }
+}

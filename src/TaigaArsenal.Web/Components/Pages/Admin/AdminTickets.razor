@@ -1,0 +1,130 @@
+@page "/admin/tickets"
+@attribute [Authorize(Roles = "Admin,Support")]
+@using TaigaArsenal.Domain.Entities
+@using TaigaArsenal.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@inject ISupportService SupportService
+@inject IToastService   Toast
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Тикеты — Панель управления</PageTitle>
+
+<div class="page-content">
+    <div class="page-hdr"><div class="section-tag">Управление</div><h1>Тикеты поддержки</h1></div>
+    <AdminNav Active="tickets" />
+
+    @if (_active != null)
+    {
+        <div style="margin-bottom:12px">
+            <button class="btn-outline" @onclick="CloseTicket">← К списку тикетов</button>
+        </div>
+        <div class="account-card">
+            <div class="ticket-header">
+                <div>
+                    <div class="ticket-subject">@_active.Subject</div>
+                    <div class="ticket-meta">@_active.User.Email · @_active.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <span class="status-badge @TClass(_active.Status)">@TLabel(_active.Status)</span>
+                    @if (_active.Status != TicketStatus.Closed)
+                    {
+                        <button class="btn-sm" @onclick="DoClose">Закрыть тикет</button>
+                    }
+                </div>
+            </div>
+            <div class="messages-thread">
+                @foreach (var m in _active.Messages.OrderBy(m=>m.CreatedAt))
+                {
+                    <div class="msg-bubble @(m.IsStaff ? "msg-staff" : "msg-user")">
+                        <div class="msg-author">@m.AuthorName @(m.IsStaff ? "· Поддержка" : "· Пользователь")</div>
+                        <div class="msg-body">@m.Body</div>
+                        <div class="msg-time">@m.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm")</div>
+                    </div>
+                }
+            </div>
+            @if (_active.Status != TicketStatus.Closed)
+            {
+                <div class="reply-form">
+                    <textarea class="form-textarea" @bind="_reply" placeholder="Ответ от поддержки..."></textarea>
+                    <button class="btn-primary" @onclick="SendReply" disabled="@string.IsNullOrWhiteSpace(_reply)">Ответить</button>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="filter-row" style="margin-bottom:16px;display:flex;gap:8px">
+            @foreach (var f in new[]{("all","Все"),("open","Открытые"),("inprogress","В обработке"),("closed","Закрытые")})
+            {
+                <button class="filter-btn @(_filter==f.Item1?"active":"")" @onclick="()=>_filter=f.Item1">@f.Item2</button>
+            }
+        </div>
+        <div class="admin-table-wrap">
+            <table class="admin-table">
+                <thead><tr><th>№</th><th>Пользователь</th><th>Тема</th><th>Создан</th><th>Статус</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var t in Filtered)
+                    {
+                        <tr style="cursor:pointer" @onclick="()=>OpenTicket(t)">
+                            <td>#@t.Id</td>
+                            <td>@t.User.Email</td>
+                            <td>@t.Subject</td>
+                            <td>@t.CreatedAt.ToLocalTime().ToString("dd.MM.yy HH:mm")</td>
+                            <td><span class="status-badge @TClass(t.Status)">@TLabel(t.Status)</span></td>
+                            <td><button class="btn-sm">Открыть</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    IReadOnlyList<SupportTicket> _tickets = [];
+    SupportTicket? _active;
+    string _reply  = "";
+    string _filter = "all";
+    string _staffId   = "";
+    string _staffName = "Поддержка";
+
+    IEnumerable<SupportTicket> Filtered => _filter switch
+    {
+        "open"       => _tickets.Where(t => t.Status == TicketStatus.Open),
+        "inprogress" => _tickets.Where(t => t.Status == TicketStatus.InProgress),
+        "closed"     => _tickets.Where(t => t.Status == TicketStatus.Closed),
+        _ => _tickets
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var s   = await Auth.GetAuthenticationStateAsync();
+        _staffId   = s.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+        _staffName = s.User.Identity?.Name?.Split('@')[0] ?? "Поддержка";
+        _tickets = await SupportService.GetAllTicketsAsync();
+    }
+
+    async Task OpenTicket(SupportTicket t) => _active = await SupportService.GetWithMessagesAsync(t.Id);
+
+    void CloseTicket() { _active = null; _ = Reload(); }
+
+    async Task Reload() => _tickets = await SupportService.GetAllTicketsAsync();
+
+    async Task SendReply()
+    {
+        if (_active == null || string.IsNullOrWhiteSpace(_reply)) return;
+        await SupportService.AddMessageAsync(_active.Id, _staffId, _staffName, _reply, true);
+        _reply  = "";
+        _active = await SupportService.GetWithMessagesAsync(_active.Id);
+    }
+
+    async Task DoClose()
+    {
+        if (_active == null) return;
+        await SupportService.SetStatusAsync(_active.Id, TicketStatus.Closed);
+        _active = await SupportService.GetWithMessagesAsync(_active.Id);
+    }
+
+    static string TClass(TicketStatus s) => s switch { TicketStatus.InProgress=>"status-shipped", TicketStatus.Closed=>"status-cancelled", _=>"status-pending" };
+    static string TLabel(TicketStatus s) => s switch { TicketStatus.InProgress=>"В обработке", TicketStatus.Closed=>"Закрыто", _=>"Открыто" };
+}

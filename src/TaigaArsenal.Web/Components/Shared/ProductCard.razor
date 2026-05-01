@@ -1,0 +1,75 @@
+@inject ICartService CartService
+@inject IToastService Toast
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider Auth
+
+<div class="product-card" @onclick="GoToProduct">
+    <div class="product-img">
+        @if (Product.RequiresLicense)
+        {
+            <span class="product-badge badge-license">Требует лицензию</span>
+        }
+        else if (Product.OldPrice.HasValue)
+        {
+            <span class="product-badge badge-sale">
+                −@(Math.Round((1 - Product.Price / Product.OldPrice.Value) * 100))%
+            </span>
+        }
+
+        @if (!string.IsNullOrEmpty(Product.ImageUrl))
+        {
+            @* Загруженное фото — показываем как есть *@
+            <img src="@(Product.ImageUrl + "?v=2")" alt="@Product.Name" class="product-img-png" loading="lazy" />
+        }
+        else
+        {
+            @* Нет фото — показываем FA иконку по категории *@
+            <div class="product-img-icon">
+                <ProductIcon Name="@TaigaArsenal.Web.IconHelper.GetIcon(Product.Category?.Slug)" />
+            </div>
+        }
+    </div>
+    <div class="product-body">
+        <div class="product-brand">@Product.Brand</div>
+        <div class="product-name">@Product.Name</div>
+        @if (!string.IsNullOrEmpty(Product.Caliber))
+        {
+            <div class="product-spec">@Product.Caliber @Product.BarrelLength</div>
+        }
+        <div class="product-footer">
+            <div>
+                <div class="product-price">@Product.Price.ToString("N0") ₽</div>
+                @if (Product.OldPrice.HasValue)
+                {
+                    <div class="product-old-price">@Product.OldPrice.Value.ToString("N0") ₽</div>
+                }
+            </div>
+            @if (Product.RequiresLicense)
+            {
+                <button class="btn-license-sm" @onclick:stopPropagation="true" @onclick="GoToLicense">Подать заявку</button>
+            }
+            else
+            {
+                <button class="btn-cart" @onclick:stopPropagation="true" @onclick="AddToCart" title="В корзину">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                </button>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Product Product { get; set; } = null!;
+    void GoToProduct() => Nav.NavigateTo($"/product/{Product.Id}");
+    void GoToLicense() => Nav.NavigateTo($"/account/licenses/new?productId={Product.Id}");
+    async Task AddToCart()
+    {
+        var state  = await Auth.GetAuthenticationStateAsync();
+        var userId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (userId == null) { Nav.NavigateTo("/account/login"); return; }
+        await CartService.AddToCartAsync(userId, Product.Id);
+        Toast.ShowSuccess($"«{Product.Name}» добавлен в корзину");
+    }
+}

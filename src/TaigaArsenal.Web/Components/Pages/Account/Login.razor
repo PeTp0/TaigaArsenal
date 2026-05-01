@@ -1,0 +1,64 @@
+@page "/account/login"
+
+<PageTitle>Вход — ТАЙГА</PageTitle>
+
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <div class="auth-logo">
+            <div class="logo-name">ТАЙГА</div>
+            <div class="logo-sub">охотничий арсенал</div>
+        </div>
+        <h2 class="auth-title">Вход в аккаунт</h2>
+
+        @if (_errorMsg != null)
+        {
+            <div class="form-error">@_errorMsg</div>
+        }
+
+        <form method="post" action="/auth/login">
+            <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input class="form-input" type="email" name="email" value="@_email"
+                       placeholder="your@email.ru" required />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Пароль</label>
+                <input class="form-input" type="password" name="password"
+                       placeholder="••••••••" required />
+            </div>
+            <button type="submit" class="btn-primary btn-block">Войти</button>
+        </form>
+
+        <div class="auth-hint" style="margin-top:16px">
+            Нет аккаунта? <a href="/account/register">Зарегистрироваться</a>
+        </div>
+
+        <div class="demo-accounts">
+            <div class="demo-title">Тестовые аккаунты (нажми → «Войти»):</div>
+            <div class="demo-grid">
+                <div @onclick='()=>{ _email="admin@taiga.ru"; }' class="demo-btn">👑 Admin</div>
+                <div @onclick='()=>{ _email="consultant@taiga.ru"; }' class="demo-btn">🛠 Consultant</div>
+                <div @onclick='()=>{ _email="support@taiga.ru"; }' class="demo-btn">💬 Support</div>
+                <div @onclick='()=>{ _email="user@taiga.ru"; }' class="demo-btn">👤 User</div>
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-top:8px">
+                Пароли: Admin123! / Consultant123! / Support123! / User123!
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    string _email = "";
+
+    string? _errorMsg => Error switch
+    {
+        "notfound" => "Пользователь не найден или аккаунт заблокирован",
+        "wrongpwd" => "Неверный пароль",
+        _ => null
+    };
+}

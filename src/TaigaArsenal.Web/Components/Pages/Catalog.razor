@@ -1,0 +1,144 @@
+@page "/catalog"
+@using TaigaArsenal.Domain.Entities
+@using TaigaArsenal.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@inject IProductService ProductService
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Каталог — ТАЙГА</PageTitle>
+
+<div class="page-content">
+    <div class="page-hdr" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>
+            <div class="section-tag">Каталог товаров</div>
+            <h1>@(_activeCat?.Name ?? "Все товары")</h1>
+        </div>
+        <AuthorizeView Roles="Admin,Consultant">
+            <Authorized>
+                <a href="/admin/products" class="btn-primary" style="margin-top:8px">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Добавить товар
+                </a>
+            </Authorized>
+        </AuthorizeView>
+    </div>
+
+    <div class="catalog-toolbar">
+        <div class="search-bar-wrap">
+            <svg class="search-bar-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="search-input" placeholder="Поиск по названию, калибру, бренду..."
+                   @bind="_search" @bind:event="oninput" @onkeyup="OnSearch" />
+        </div>
+
+        <div class="cat-filters">
+            <button class="filter-btn @(_activeSlug == null ? "active" : "")" @onclick='()=>SetCat(null)'>Все</button>
+            @foreach (var c in _cats)
+            {
+                <button class="filter-btn @(_activeSlug == c.Slug ? "active" : "")" @onclick='()=>SetCat(c.Slug)'>@c.Name</button>
+            }
+        </div>
+
+        <div class="sort-row">
+            <label class="form-label" style="margin:0">Сортировка:</label>
+            <select class="form-select" style="width:auto" @bind="_sort" @bind:after="ApplyFilters">
+                <option value="new">Новинки</option>
+                <option value="price_asc">Цена ↑</option>
+                <option value="price_desc">Цена ↓</option>
+                <option value="name">По названию</option>
+            </select>
+            <label class="form-label" style="margin:0;cursor:pointer">
+                <input type="checkbox" @bind="_licenseOnly" @bind:after="ApplyFilters" /> Только без лицензии
+            </label>
+        </div>
+    </div>
+
+    @if (_loading)
+    {
+        <div class="loading-state">Загружаем каталог...</div>
+    }
+    else if (!_products.Any())
+    {
+        <div class="empty-state">
+            <svg class="empty-state-icon" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <h3>Ничего не найдено</h3>
+            <p>Попробуйте изменить параметры поиска</p>
+            <button class="btn-primary" @onclick="ResetFilters">Сбросить фильтры</button>
+        </div>
+    }
+    else
+    {
+        <div class="results-count">Найдено: @_products.Count товаров</div>
+        <div class="products-grid">
+            @foreach (var p in _products)
+            {
+                <ProductCard Product="p" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Slug { get; set; }
+
+    IReadOnlyList<Category> _cats     = [];
+    List<Product>           _products = [];
+    Category?               _activeCat;
+    string?  _activeSlug;
+    string   _search      = "";
+    string   _sort        = "new";
+    bool     _licenseOnly = false;
+    bool     _loading     = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cats = await ProductService.GetCategoriesAsync();
+        _activeSlug = Slug;
+        _activeCat  = _cats.FirstOrDefault(c => c.Slug == _activeSlug);
+        await ApplyFilters();
+        _loading = false;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_activeSlug != Slug)
+        {
+            _activeSlug = Slug;
+            _activeCat  = _cats.FirstOrDefault(c => c.Slug == _activeSlug);
+            await ApplyFilters();
+        }
+    }
+
+    async Task SetCat(string? slug)
+    {
+        _activeSlug = slug;
+        _activeCat  = _cats.FirstOrDefault(c => c.Slug == slug);
+        Nav.NavigateTo(slug == null ? "/catalog" : $"/catalog?slug={slug}", false);
+        await ApplyFilters();
+    }
+
+    async Task OnSearch() => await ApplyFilters();
+
+    async Task ApplyFilters()
+    {
+        var catId = _activeCat?.Id;
+        var all   = await ProductService.GetAllAsync(catId, _search.Length > 1 ? _search : null);
+        var filtered = all.AsEnumerable();
+        if (_licenseOnly) filtered = filtered.Where(p => !p.RequiresLicense);
+        filtered = _sort switch
+        {
+            "price_asc"  => filtered.OrderBy(p => p.Price),
+            "price_desc" => filtered.OrderByDescending(p => p.Price),
+            "name"       => filtered.OrderBy(p => p.Name),
+            _            => filtered.OrderByDescending(p => p.CreatedAt),
+        };
+        _products = filtered.ToList();
+    }
+
+    void ResetFilters()
+    {
+        _search = ""; _activeSlug = null; _activeCat = null;
+        _licenseOnly = false; _sort = "new";
+        _ = ApplyFilters();
+    }
+}

@@ -1,0 +1,111 @@
+@inherits LayoutComponentBase
+@using Blazored.Toast
+@inject NavigationManager Nav
+
+<div class="site-wrapper">
+<nav class="navbar" id="mainNav">
+  <a href="/" class="nav-brand">
+    <svg width="34" height="34" viewBox="0 0 38 38" fill="none">
+      <circle cx="19" cy="19" r="16" stroke="rgba(107,142,35,0.5)" stroke-width="1"/>
+      <circle cx="19" cy="19" r="10" stroke="rgba(107,142,35,0.28)" stroke-width="0.5" stroke-dasharray="3,2"/>
+      <line x1="3" y1="19" x2="35" y2="19" stroke="rgba(107,142,35,0.65)" stroke-width="0.8"/>
+      <line x1="19" y1="3" x2="19" y2="35" stroke="rgba(107,142,35,0.65)" stroke-width="0.8"/>
+      <circle cx="19" cy="19" r="2" fill="rgba(200,150,42,0.95)"/>
+      <path d="M7,19.5 L3.5,21 L3.5,22.5 L14,22.5 L14,20.5 Z" fill="rgba(200,150,42,0.7)"/>
+      <rect x="14" y="20" width="10" height="1.8" fill="rgba(200,150,42,0.6)" rx="0.5"/>
+      <rect x="24" y="20.8" width="7" height="1.1" fill="rgba(170,120,35,0.5)" rx="0.3"/>
+    </svg>
+    <div>
+      <div class="logo-name">ТАЙГА</div>
+      <div class="logo-sub">охотничий арсенал</div>
+    </div>
+  </a>
+
+  <div class="nav-links">
+    <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">Главная</NavLink>
+    <NavLink class="nav-link" href="/catalog">Каталог</NavLink>
+    <NavLink class="nav-link" href="/catalog?slug=patrony">Патроны</NavLink>
+    <NavLink class="nav-link" href="/catalog?slug=optika">Оптика</NavLink>
+    <NavLink class="nav-link" href="/catalog?slug=snaryazhenie">Снаряжение</NavLink>
+    <NavLink class="nav-link" href="/catalog?slug=misheni">Мишени</NavLink>
+  </div>
+
+  <div class="nav-actions">
+    <AuthorizeView>
+      <Authorized>
+        <a href="/cart" class="nav-cart-btn" title="Корзина">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/>
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <path d="M16 10a4 4 0 01-8 0"/>
+          </svg>
+        </a>
+        <NavDropdown
+            UserName="@(context.User.Identity?.Name?.Split('@')[0] ?? "")"
+            Email="@(context.User.Identity?.Name ?? "")"
+            IsAdmin="@(context.User.IsInRole("Admin") || context.User.IsInRole("Consultant"))"
+            IsSupport="@(context.User.IsInRole("Support"))" />
+      </Authorized>
+      <NotAuthorized>
+        <a href="/account/login"    class="btn-login">Войти</a>
+        <a href="/account/register" class="btn-register">Регистрация</a>
+      </NotAuthorized>
+    </AuthorizeView>
+  </div>
+</nav>
+
+<main>
+  <BlazoredToasts Position="Blazored.Toast.Configuration.ToastPosition.BottomRight" Timeout="4" />
+  @Body
+</main>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <div class="logo-name" style="font-size:20px;margin-bottom:10px">ТАЙГА</div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.7;max-width:210px">
+        Официальный интернет-магазин охотничьего оружия и снаряжения.<br/>
+        Лицензия МВД РФ №12345. Работаем с 2015 года.
+      </p>
+    </div>
+    <div>
+      <div class="footer-heading">Каталог</div>
+      <a href="/catalog?slug=glatkostvol"   class="footer-link">Гладкоствольное</a>
+      <a href="/catalog?slug=nareznoye"     class="footer-link">Нарезное оружие</a>
+      <a href="/catalog?slug=patrony"       class="footer-link">Патроны</a>
+      <a href="/catalog?slug=optika"        class="footer-link">Оптика и прицелы</a>
+      <a href="/catalog?slug=snaryazhenie"  class="footer-link">Снаряжение</a>
+      <a href="/catalog?slug=misheni"       class="footer-link">Мишени и стенды</a>
+    </div>
+    <div>
+      <div class="footer-heading">Покупателям</div>
+      <a href="/delivery"      class="footer-link">Доставка и оплата</a>
+      <a href="/license-info"  class="footer-link">Оформление лицензии</a>
+      <a href="/faq"           class="footer-link">Частые вопросы</a>
+      <a href="/contacts"      class="footer-link">Контакты</a>
+    </div>
+    <div>
+      <div class="footer-heading">Поддержка</div>
+      <a href="/account/tickets/new" class="footer-link">Написать в поддержку</a>
+      <a href="/account/tickets"     class="footer-link">Мои обращения</a>
+      <div style="margin-top:14px;display:flex;flex-direction:column;gap:7px">
+        <div class="footer-contact">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;min-width:13px"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.8 19.79 19.79 0 01.07 1.18 2 2 0 012 0h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>
+          +7 (800) 555-8249
+        </div>
+        <div class="footer-contact">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;min-width:13px"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          support@taiga-arsenal.ru
+        </div>
+        <div class="footer-contact">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;min-width:13px"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Пн–Сб 9:00–20:00
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="footer-bottom">© 2025 ТАЙГА — Охотничий арсенал. Только гражданское охотничье оружие.</div>
+</footer>
+</div>
+
+}

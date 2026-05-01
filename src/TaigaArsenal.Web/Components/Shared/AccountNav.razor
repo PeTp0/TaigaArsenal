@@ -1,0 +1,19 @@
+<div class="account-nav">
+  <a href="/account/orders"   class="acc-tab @(Active=="orders"?"active":"")">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3H8a2 2 0 00-2 2v2h12V5a2 2 0 00-2-2z"/></svg>
+    Мои заказы
+  </a>
+  <a href="/account/licenses" class="acc-tab @(Active=="licenses"?"active":"")">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg>
+    Лицензии
+  </a>
+  <a href="/account/tickets"  class="acc-tab @(Active=="tickets"?"active":"")">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+    Поддержка
+  </a>
+  <a href="/account/profile"  class="acc-tab @(Active=="profile"?"active":"")">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+    Профиль
+  </a>
+</div>
+@code { [Parameter] public string Active { get; set; } = ""; }

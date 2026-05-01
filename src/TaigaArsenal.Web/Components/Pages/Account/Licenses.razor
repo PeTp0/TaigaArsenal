@@ -1,0 +1,198 @@
+@page "/account/licenses"
+@page "/account/licenses/new"
+@attribute [Authorize]
+@using TaigaArsenal.Domain.Entities
+@using TaigaArsenal.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@inject ILicenseService LicenseService
+@inject IProductService ProductService
+@inject IToastService   Toast
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Лицензии — ТАЙГА</PageTitle>
+
+<div class="page-content">
+    <div class="page-hdr">
+        <div class="section-tag">Личный кабинет</div>
+        <h1>Заявки на лицензию</h1>
+    </div>
+    <AccountNav Active="licenses" />
+
+    @if (_showForm)
+    {
+        <div class="account-card">
+            <div class="card-title">Новая заявка на приобретение оружия</div>
+
+            <div class="form-group">
+                <label class="form-label">Оружие</label>
+                <select class="form-select" @bind="_productId">
+                    <option value="0">— Выберите модель —</option>
+                    @foreach (var p in _licProducts)
+                    {
+                        <option value="@p.Id">@p.Name (@p.Caliber)</option>
+                    }
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">ФИО (как в паспорте)</label>
+                <input class="form-input" @bind="_fullName" placeholder="Иванов Иван Иванович" />
+            </div>
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label class="form-label">Серия паспорта</label>
+                    <input class="form-input" @bind="_series" placeholder="12 34" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Номер паспорта</label>
+                    <input class="form-input" @bind="_number" placeholder="567890" />
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Адрес регистрации</label>
+                <input class="form-input" @bind="_address" placeholder="г. Москва, ул. Ленина, д. 1, кв. 1" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Прикрепить документы (PDF, DOCX, PNG — до 10 МБ)</label>
+                <InputFile OnChange="OnFileUpload" accept=".pdf,.docx,.png" class="form-input" />
+                @if (!string.IsNullOrEmpty(_docName))
+                {
+                    <div style="font-size:12px;color:var(--khaki);margin-top:4px">✓ @_docName</div>
+                }
+            </div>
+
+            @if (!string.IsNullOrEmpty(_formError))
+            {
+                <div class="form-error">@_formError</div>
+            }
+
+            <div style="display:flex;gap:12px;margin-top:4px">
+                <button class="btn-primary" @onclick="Submit" disabled="@_submitting">
+                    @(_submitting ? "Отправляем..." : "Отправить заявку")
+                </button>
+                <button class="btn-outline" @onclick='()=>{ _showForm=false; }'>Отмена</button>
+            </div>
+        </div>
+    }
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h3 style="font-size:18px;color:var(--cream)">Мои заявки (@_requests.Count)</h3>
+        @if (!_showForm)
+        {
+            <button class="btn-primary" @onclick="ShowForm">+ Новая заявка</button>
+        }
+    </div>
+
+    @if (!_requests.Any())
+    {
+        <div class="empty-state" style="padding:40px">
+            <p>Заявок пока нет</p>
+        </div>
+    }
+    else
+    {
+        @foreach (var r in _requests)
+        {
+            <div class="account-card">
+                <div class="ticket-header">
+                    <div>
+                        <div class="ticket-subject">@r.Product.Name</div>
+                        <div class="ticket-meta">Подана @r.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</div>
+                    </div>
+                    <span class="status-badge @LicStatusClass(r.Status)">@LicStatusLabel(r.Status)</span>
+                </div>
+                @if (!string.IsNullOrEmpty(r.AdminComment))
+                {
+                    <div class="admin-comment">💬 Комментарий администратора: @r.AdminComment</div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public int? ProductId { get; set; }
+
+    IReadOnlyList<LicenseRequest> _requests   = [];
+    IReadOnlyList<Product>        _licProducts = [];
+    string? _userId;
+    bool   _showForm;
+    bool   _submitting;
+    int    _productId;
+    string _fullName="", _series="", _number="", _address="";
+    string _formError="", _docName="";
+    string? _docPath;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var s = await Auth.GetAuthenticationStateAsync();
+        _userId = s.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (_userId == null) return;
+        await Reload();
+        if (Nav.Uri.Contains("/new")) ShowForm();
+        if (ProductId.HasValue) { _productId = ProductId.Value; }
+    }
+
+    async Task Reload()
+    {
+        _requests = await LicenseService.GetUserRequestsAsync(_userId!);
+        var all   = await ProductService.GetAllAsync();
+        _licProducts = all.Where(p => p.RequiresLicense).ToList();
+    }
+
+    void ShowForm() { _showForm = true; _formError = ""; }
+
+    async Task OnFileUpload(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file.Size > 10 * 1024 * 1024) { _formError = "Файл слишком большой (макс. 10 МБ)"; return; }
+        var ext  = Path.GetExtension(file.Name).ToLower();
+        if (ext is not (".pdf" or ".docx" or ".png")) { _formError = "Допустимые форматы: PDF, DOCX, PNG"; return; }
+
+        var dir  = Path.Combine("wwwroot", "uploads", "licenses");
+        Directory.CreateDirectory(dir);
+        var fname = $"{Guid.NewGuid()}{ext}";
+        var path  = Path.Combine(dir, fname);
+        await using var fs = File.Create(path);
+        await file.OpenReadStream(10 * 1024 * 1024).CopyToAsync(fs);
+        _docPath = $"/uploads/licenses/{fname}";
+        _docName = file.Name;
+    }
+
+    async Task Submit()
+    {
+        _formError = "";
+        if (_productId == 0)                       { _formError = "Выберите модель оружия"; return; }
+        if (string.IsNullOrWhiteSpace(_fullName))  { _formError = "Укажите ФИО"; return; }
+        if (string.IsNullOrWhiteSpace(_series))    { _formError = "Укажите серию паспорта"; return; }
+        if (string.IsNullOrWhiteSpace(_number))    { _formError = "Укажите номер паспорта"; return; }
+        if (string.IsNullOrWhiteSpace(_address))   { _formError = "Укажите адрес регистрации"; return; }
+
+        _submitting = true;
+        await LicenseService.SubmitAsync(new LicenseRequest
+        {
+            UserId=_userId!, ProductId=_productId, FullName=_fullName.Trim(),
+            PassportSeries=_series.Trim(), PassportNumber=_number.Trim(),
+            Address=_address.Trim(), DocumentPath=_docPath
+        });
+        Toast.ShowSuccess("Заявка отправлена на рассмотрение!");
+        _showForm   = false;
+        _submitting = false;
+        _fullName=_series=_number=_address=_docName="";
+        _productId = 0; _docPath = null;
+        await Reload();
+    }
+
+    static string LicStatusClass(LicenseStatus s) => s switch
+    {
+        LicenseStatus.Approved => "status-delivered",
+        LicenseStatus.Rejected => "status-cancelled",
+        _ => "status-pending"
+    };
+    static string LicStatusLabel(LicenseStatus s) => s switch
+    {
+        LicenseStatus.Approved => "✓ Одобрена",
+        LicenseStatus.Rejected => "✗ Отклонена",
+        _ => "На рассмотрении"
+    };
+}

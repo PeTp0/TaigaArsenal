@@ -1,0 +1,40 @@
+@* Font Awesome иконки — тематические для охотничьего магазина *@
+<span class="@CssClass">
+    @switch (Name)
+    {
+        case "shotgun":
+            <i class="fa-solid fa-gun"></i>
+            break;
+        case "rifle":
+            <i class="fa-solid fa-gun"></i>
+            break;
+        case "scope":
+        case "optics":
+            <i class="fa-solid fa-crosshairs"></i>
+            break;
+        case "ammo":
+        case "bullet":
+            <i class="fa-solid fa-circle-dot"></i>
+            break;
+        case "bag":
+        case "gear":
+            <i class="fa-solid fa-bag-shopping"></i>
+            break;
+        case "oil":
+        case "supply":
+            <i class="fa-solid fa-spray-can-sparkles"></i>
+            break;
+        case "target":
+            <i class="fa-solid fa-bullseye"></i>
+            break;
+        default:
+            <i class="fa-solid fa-box-open"></i>
+            break;
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "default";
+    [Parameter] public string? Class { get; set; }
+    string CssClass => string.IsNullOrEmpty(Class) ? "product-icon-fa" : Class + "-fa";
+}
